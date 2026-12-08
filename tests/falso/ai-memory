@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# ai-memory falso para os testes: só registra a chamada (uma linha) em AGY_FALSO_MEMORIA_LOG.
+# AGY_FALSO_MEMORIA_FALHA=1 faz a chamada falhar.
+[ -n "${AGY_FALSO_MEMORIA_LOG:-}" ] && echo "$*" >> "$AGY_FALSO_MEMORIA_LOG"
+[ "${AGY_FALSO_MEMORIA_FALHA:-0}" = "1" ] && { echo "falso: servidor fora" >&2; exit 1; }
+exit 0

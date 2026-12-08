@@ -172,6 +172,31 @@ fi
 codigo=$?
 duracao=$(( $(date +%s) - inicio ))
 
+# O agy não tem evento de fim de sessão: no "agy -p" a conversa fica aberta no ai-memory
+# e nunca vira resumo. Fecha só esta conversa (o id dela é o mesmo id da sessão), roda na
+# mesma pasta do agy para cair no mesmo projeto e usa --reopen para cobrir o --continuar.
+# Sem ai-memory instalado não faz nada; AGY_SKILL_SEM_MEMORIA=1 desliga (usado nos testes).
+memoria="sem-ai-memory"
+if [ "${AGY_SKILL_SEM_MEMORIA:-0}" = "1" ]; then
+    memoria="desligado"
+elif command -v ai-memory >/dev/null 2>&1; then
+    conversa_id="$(python3 -I -c 'import json, sys
+try: print(json.load(open(sys.argv[1])).get("conversation_id") or "")
+except Exception: print("")' "$pasta/resultado.json")"
+    if [[ "$conversa_id" =~ ^[0-9a-fA-F-]{36}$ ]]; then
+        sleep 2   # deixa o hook Stop do agy chegar ao servidor antes do fim
+        fim=(ai-memory finalize-session --agent antigravity-cli --session-id "$conversa_id" --reopen)
+        [ -n "$guarda" ] && fim=("$guarda" 90 "${fim[@]}")
+        if RUST_LOG=error "${fim[@]}" > "$pasta/memoria.log" 2>&1; then
+            memoria="fechada"
+        else
+            memoria="falhou"
+        fi
+    else
+        memoria="sem-id"
+    fi
+fi
+
 # O que mudou em cada pasta
 commit_feito=0
 i=0
@@ -270,9 +295,9 @@ PYEOF
 fi
 
 # Resposta, metadados e status final
-status="$(python3 -I - "$pasta" "$modelo" "$papel" "$modo" "$duracao" "$codigo" "$pedido_em_arquivo" "$nome" "$guarda" <<'PYEOF'
+status="$(python3 -I - "$pasta" "$modelo" "$papel" "$modo" "$duracao" "$codigo" "$pedido_em_arquivo" "$nome" "$guarda" "$memoria" <<'PYEOF'
 import json, os, sys
-pasta, modelo, papel, modo, duracao, codigo, pedido_em_arquivo, nome, guarda = sys.argv[1:]
+pasta, modelo, papel, modo, duracao, codigo, pedido_em_arquivo, nome, guarda, memoria = sys.argv[1:]
 try:
     d = json.load(open(os.path.join(pasta, "resultado.json")))
 except Exception:
@@ -295,7 +320,7 @@ u = d.get("usage") or {}
 json.dump({"nome": nome, "modelo": modelo, "papel": papel, "modo": modo, "duracao_s": int(duracao),
            "codigo_saida_agy": int(codigo), "status": status, "conversa": d.get("conversation_id"),
            "tokens": u.get("total_tokens"), "pedido_em_arquivo": pedido_em_arquivo == "1",
-           "limite_externo": guarda or None},
+           "limite_externo": guarda or None, "memoria": memoria},
           open(os.path.join(pasta, "meta.json"), "w"), ensure_ascii=False, indent=2)
 print(status)
 PYEOF

@@ -13,6 +13,7 @@ O comportamento vem de variáveis de ambiente:
   AGY_FALSO_LOG       arquivo onde cada chamada é registrada (uma linha JSON)
   AGY_FALSO_MODELOS   lista de modelos ("id<TAB>nome" por linha)
   AGY_FALSO_MODELS_FALHA  se definido, "agy models" falha
+  AGY_FALSO_CONVERSA  id da conversa devolvido (padrão falso-123)
 """
 import json
 import os
@@ -60,7 +61,7 @@ time.sleep(float(os.environ.get("AGY_FALSO_ESPERA", "0")))
 
 
 def responde(**campos):
-    saida = {"conversation_id": "falso-123", "status": "SUCCESS", "response": "",
+    saida = {"conversation_id": os.environ.get("AGY_FALSO_CONVERSA", "falso-123"), "status": "SUCCESS", "response": "",
              "duration_seconds": 0.1, "num_turns": 1, "usage": {"total_tokens": 42}}
     saida.update(campos)
     print(json.dumps(saida, ensure_ascii=False))

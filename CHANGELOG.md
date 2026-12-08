@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.2.1 — 08/12/2026
+
+- `agy-tarefa` fecha a sessão no ai-memory quando o agy termina. O agy não tem evento de fim de sessão, então no `agy -p` a conversa ficava aberta e nunca virava resumo. Agora roda `ai-memory finalize-session --agent antigravity-cli --session-id <conversa> --reopen` (só aquela conversa; o `--reopen` cobre o `--continuar`). Sem ai-memory instalado não faz nada; `AGY_SKILL_SEM_MEMORIA=1` desliga. O resultado fica em `meta.json` (`memoria`: fechada, falhou, sem-id, sem-ai-memory ou desligado).
+- Testes: 9 verificações novas com um ai-memory falso.
+
 ## 1.2.0 — 04/11/2026
 
 **Modo economia**

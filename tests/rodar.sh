@@ -13,8 +13,10 @@ export PATH="$RAIZ/tests/falso:$PATH"
 export AGY_FALSO_LOG="$TMP/chamadas.log"
 export GIT_AUTHOR_NAME=teste GIT_AUTHOR_EMAIL=teste@exemplo.com
 export GIT_COMMITTER_NAME=teste GIT_COMMITTER_EMAIL=teste@exemplo.com
+export AGY_FALSO_MEMORIA_LOG="$TMP/memoria.log"
+unset AGY_SKILL_SEM_MEMORIA AGY_FALSO_CONVERSA AGY_FALSO_MEMORIA_FALHA
 unset AGY_MODELO AGY_MODELO_CODIGO AGY_FALSO_CENARIO AGY_FALSO_VEREDITO AGY_FALSO_MODELS_FALHA
-chmod +x "$RAIZ/tests/falso/agy" "$S"/agy-*
+chmod +x "$RAIZ/tests/falso/agy" "$RAIZ/tests/falso/ai-memory" "$S"/agy-*
 
 ok=0; falhas=0; ULTIMA=""; CODIGO=0
 passa() { ok=$((ok + 1)); echo "  ok    $1"; }
@@ -87,6 +89,21 @@ espera 2 "opção sem valor no fim não entra em loop" "$S/agy-tarefa" --dir
 espera 2 "--timeout com unidade é recusado" "$S/agy-tarefa" --dir "$R" --prompt oi --timeout 60s
 espera 2 "--modo inválido é recusado" "$S/agy-tarefa" --dir "$R" --prompt oi --modo tudo
 espera 2 "pasta inexistente é recusada" "$S/agy-tarefa" --dir "$TMP/nao-existe" --prompt oi
+
+echo "== agy-tarefa: fecha a sessão no ai-memory"
+R="$(novo_repo memoria)"
+U="0123abcd-4567-89ab-cdef-0123456789ab"
+espera 0 "conversa com id de sessão" env AGY_FALSO_CONVERSA="$U" "$S/agy-tarefa" --dir "$R" --modo plan --prompt "leia"
+igual "meta.json marca a sessão como fechada" "$(meta "$(pasta_da_ultima)" memoria)" fechada
+if tail -1 "$AGY_FALSO_MEMORIA_LOG" | grep -qF -- "--session-id $U --reopen"; then passa "fecha só esta conversa (--session-id + --reopen)"
+else falha "fecha só esta conversa (--session-id + --reopen)" "$(tail -1 "$AGY_FALSO_MEMORIA_LOG")"; fi
+espera 0 "ai-memory falhando não derruba a tarefa" env AGY_FALSO_CONVERSA="$U" AGY_FALSO_MEMORIA_FALHA=1 "$S/agy-tarefa" --dir "$R" --modo plan --prompt "leia"
+igual "meta.json registra a falha" "$(meta "$(pasta_da_ultima)" memoria)" falhou
+antes=$(wc -l < "$AGY_FALSO_MEMORIA_LOG")
+espera 0 "id que não é de sessão" "$S/agy-tarefa" --dir "$R" --modo plan --prompt "leia"
+igual "sem id válido não chama o ai-memory" "$(meta "$(pasta_da_ultima)" memoria)/$(wc -l < "$AGY_FALSO_MEMORIA_LOG")" "sem-id/$antes"
+espera 0 "AGY_SKILL_SEM_MEMORIA=1" env AGY_SKILL_SEM_MEMORIA=1 AGY_FALSO_CONVERSA="$U" "$S/agy-tarefa" --dir "$R" --modo plan --prompt "leia"
+igual "desligado não chama o ai-memory" "$(meta "$(pasta_da_ultima)" memoria)/$(wc -l < "$AGY_FALSO_MEMORIA_LOG")" "desligado/$antes"
 
 echo "== agy-tarefa: cenários"
 R="$(novo_repo cenarios)"
